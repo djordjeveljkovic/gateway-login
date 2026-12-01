@@ -4,6 +4,7 @@ namespace GatewayLogin\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use GatewayLogin\Gateway;
 
@@ -25,7 +26,13 @@ class RequireGateway
 
         $until = (int) $request->session()->get('gateway.until', 0);
         if ($until > now()->getTimestamp()) {
-            return $next($request);
+            if (Gateway::stillActive($request->session())) {
+                return $next($request);
+            }
+            Log::info('Gateway access ended by the gateway', [
+                'sub' => $request->session()->get('gateway.sub'),
+                'name' => $request->session()->get('gateway.name'),
+            ]);
         }
 
         $request->session()->forget('gateway');

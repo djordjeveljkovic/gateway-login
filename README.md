@@ -57,6 +57,11 @@ Before you turn it on, approve at least one computer for the app on the phone, o
 - **Session.** The marker lasts at most `GATEWAY_SESSION_HOURS` (default and maximum 4) and never
   past the device's access end. After that the browser goes through the gateway again,
   which is invisible while the certificate is still valid.
+- **Revocation.** Every `GATEWAY_RECHECK_SECONDS` (default 60) the app asks the gateway
+  (`GATEWAY_URL/go/<app>/check`, with the login's token) whether that login still has access.
+  Revoked on the phone, or the app taken away: the session ends on the next request. If the
+  gateway can't be reached, the session carries on. Sessions from before this version have
+  no token and simply run out as before.
 - Routes outside the `web` group (`api`) are untouched. `/up` stays open.
 
 ## Options (`.env`)
@@ -69,6 +74,7 @@ Before you turn it on, approve at least one computer for the app on the phone, o
 | `GATEWAY_PUBLIC_KEY` | | Gateway public key (base64) |
 | `GATEWAY_ISSUER` | | Optional: only accept tokens from this gateway name |
 | `GATEWAY_SESSION_HOURS` | `4` | 1–4 |
+| `GATEWAY_RECHECK_SECONDS` | `60` | How often to ask the gateway whether access was revoked; `0` = never |
 | `GATEWAY_EXCEPT` | `up` | Comma-separated paths that stay open (`Request::is()` patterns, e.g. `up,webhooks/*`) |
 | `GATEWAY_PROTECT_WEB` | `true` | `false` = protect only routes that use the `gateway` middleware |
 

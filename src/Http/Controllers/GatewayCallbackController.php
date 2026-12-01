@@ -18,8 +18,9 @@ class GatewayCallbackController extends Controller
     {
         abort_unless(config('gateway.enabled'), 404);
 
+        $token = (string) $request->query('token', '');
         try {
-            $identity = GatewayToken::verify((string) $request->query('token', ''));
+            $identity = GatewayToken::verify($token);
         } catch (RuntimeException $e) {
             Log::warning('Gateway login refused: '.$e->getMessage(), ['ip' => $request->ip()]);
             event(new GatewayLoginRefused($e->getMessage(), (string) $request->ip()));
@@ -40,6 +41,9 @@ class GatewayCallbackController extends Controller
             'name' => $identity['name'],
             'org' => $identity['org'],
             'until' => min(now()->getTimestamp() + config('gateway.session_hours') * 3600, $identity['access_until']),
+            // Spent already; kept only to ask the gateway whether this login is still valid.
+            'token' => $token,
+            'checked' => now()->getTimestamp(),
         ]);
         event(new GatewayLogin($identity['sub'], $identity['name'], $identity['org'], (string) $request->ip()));
 

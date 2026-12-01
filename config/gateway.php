@@ -34,6 +34,11 @@ return [
     // How long one gateway login lasts here. Capped at 4 hours.
     'session_hours' => min(4, max(1, (int) env('GATEWAY_SESSION_HOURS', 4))),
 
+    // Every this many seconds the app asks the gateway whether the login still has access,
+    // so revoking a device on the phone ends its open sessions too. 0 = never ask (then a
+    // revoked device stays in until its session runs out).
+    'recheck_seconds' => max(0, (int) env('GATEWAY_RECHECK_SECONDS', 60)),
+
     // Add the wall to the `web` middleware group automatically. Set to false to
     // attach the `gateway` middleware to routes yourself.
     'protect_web' => (bool) env('GATEWAY_PROTECT_WEB', true),

@@ -3,7 +3,10 @@
 namespace GatewayLogin\Tests;
 
 use Illuminate\Auth\GenericUser;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -60,6 +63,8 @@ class GatewayLoginTest extends TestCase
     {
         parent::setUp();
         $this->app['cache']->flush();
+        // No test talks to a real gateway; each one fakes the answers it needs.
+        Http::preventStrayRequests();
     }
 
     private static function pair(): string
@@ -216,5 +221,79 @@ class GatewayLoginTest extends TestCase
 
         config(['gateway.public_key' => 'nope', 'cache.default' => 'array']);
         $this->artisan('gateway:check')->expectsOutputToContain('2 problem(s)')->assertFailed();
+    }
+
+    private const CHECK = 'https://login.example.com/go/main/check';
+
+    public function test_a_revoked_device_is_thrown_out_of_its_open_session(): void
+    {
+        $token = self::token();
+        $this->get("/gateway/callback?token=$token");
+        $active = true;
+        Http::fake([self::CHECK => function () use (&$active) {
+            return Http::response(['active' => $active, 'until' => $active ? now()->getTimestamp() + 86400 : 0]);
+        }]);
+
+        // Within the first minute nobody asks.
+        $this->get('/login')->assertOk();
+        Http::assertNothingSent();
+
+        $this->travel(61)->seconds();
+        $this->get('/login')->assertOk();
+        Http::assertSent(fn (ClientRequest $r) => $r->url() === self::CHECK
+            && $r->hasHeader('Authorization', "Bearer $token"));
+        $this->assertArrayNotHasKey('token', json_decode($this->get('/who')->getContent(), true));
+
+        // Revoked on the phone: the next check ends the session and sends the browser back.
+        $active = false;
+        $this->travel(61)->seconds();
+        $this->get('/login')->assertRedirect('https://login.example.com/go/main?return=%2Flogin');
+        $this->assertNull(session('gateway'));
+    }
+
+    public function test_shortened_access_shortens_the_session(): void
+    {
+        $this->get('/gateway/callback?token='.self::token());
+        $soon = now()->getTimestamp() + 300;
+        Http::fake([self::CHECK => Http::response(['active' => true, 'until' => $soon])]);
+        $this->travel(61)->seconds();
+        $this->get('/login')->assertOk();
+        $this->assertSame($soon, session('gateway.until'));
+        $this->travel(300)->seconds();
+        $this->get('/login')->assertRedirect();
+    }
+
+    public function test_an_unreachable_gateway_does_not_throw_anyone_out(): void
+    {
+        $this->get('/gateway/callback?token='.self::token());
+        $down = true;
+        Http::fake([self::CHECK => function () use (&$down) {
+            return $down ? throw new ConnectionException('timed out') : Http::response('', 502);
+        }]);
+        $this->travel(61)->seconds();
+        $this->get('/login')->assertOk();
+        $down = false;
+        $this->travel(61)->seconds();
+        $this->get('/login')->assertOk();
+    }
+
+    public function test_checks_can_be_turned_off(): void
+    {
+        config(['gateway.recheck_seconds' => 0]);
+        $this->get('/gateway/callback?token='.self::token());
+        Http::fake();
+        $this->travel(3600)->seconds();
+        $this->get('/login')->assertOk();
+        Http::assertNothingSent();
+    }
+
+    public function test_sessions_from_before_the_update_are_left_alone(): void
+    {
+        // Logged in with the previous version: no token in the session, nothing to check with.
+        $this->withSession(['gateway' => ['sub' => 'dev-1', 'name' => 'Ana', 'org' => '', 'until' => now()->getTimestamp() + 3 * 3600]]);
+        Http::fake();
+        $this->travel(600)->seconds();
+        $this->get('/login')->assertOk();
+        Http::assertNothingSent();
     }
 }

@@ -7,6 +7,7 @@
     "keywords": ["laravel", "login", "gateway", "client-certificate", "zero-trust"],
     "require": {
         "php": "^8.2",
+        "guzzlehttp/guzzle": "^7.8",
         "illuminate/support": "^12.0",
         "illuminate/http": "^12.0",
         "illuminate/routing": "^12.0",
