@@ -78,7 +78,7 @@ Before you turn it on, approve at least one computer for the app on the phone, o
 | `GATEWAY_EXCEPT` | `up` | Comma-separated paths that stay open (`Request::is()` patterns, e.g. `up,webhooks/*`) |
 | `GATEWAY_PROTECT_WEB` | `true` | `false` = protect only routes that use the `gateway` middleware |
 
-Requirements: Laravel 12, PHP 8.2+, a persistent cache (file, database or redis, used
+Requirements: Laravel 12 or 13, PHP 8.2+ (8.3+ for Laravel 13), a persistent cache (file, database or redis, used
 to remember spent tokens) and a session driver other than `array`.
 
 ## In app code
