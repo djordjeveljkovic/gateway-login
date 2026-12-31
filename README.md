@@ -57,11 +57,21 @@ Before you turn it on, approve at least one computer for the app on the phone, o
 - **Session.** The marker lasts at most `GATEWAY_SESSION_HOURS` (default and maximum 4) and never
   past the device's access end. After that the browser goes through the gateway again,
   which is invisible while the certificate is still valid.
-- **Revocation.** Every `GATEWAY_RECHECK_SECONDS` (default 60) the app asks the gateway
-  (`GATEWAY_URL/go/<app>/check`, with the login's token) whether that login still has access.
-  Revoked on the phone, or the app taken away: the session ends on the next request. If the
-  gateway can't be reached, the session carries on. Sessions from before this version have
-  no token and simply run out as before.
+- **Revocation.** The gateway discovers support automatically at the HTTPS origin registered
+  on the admin phone. Allow GET /gateway/capabilities and POST /gateway/revoke outside
+  browser authentication. Discovery returns the protocol version, feature flag and configured
+  app ID. Make sure this ID matches the phone. Older deployments without support are
+  rechecked after five minutes. No extra gateway configuration is needed.
+  The package verifies the signed message with GATEWAY_PUBLIC_KEY.
+  The next protected request after delivery blocks the revoked device, including older sessions
+  with the same device ID. Markers live under `storage/app/gateway/revoked/` and survive
+  `cache:clear`. The directory is created by `gateway:check` or on delivery. Keep it private,
+  writable by PHP, persistent across deployments and shared by all instances of this app.
+  Run the check as the PHP worker user. Failed writes return 503 so the gateway retries.
+  Delivery removes markers older than five hours, beyond the four-hour session cap.
+  The cache still tracks one-time login tokens. Do not use the array or null driver.
+  Without webhook delivery or optional polling, open sessions run to their normal expiry.
+  Grant edits alone do not send a device revoke. Enable polling separately if needed.
 - Routes outside the `web` group (`api`) are untouched. `/up` stays open.
 
 ## Options (`.env`)
@@ -74,7 +84,7 @@ Before you turn it on, approve at least one computer for the app on the phone, o
 | `GATEWAY_PUBLIC_KEY` | | Gateway public key (base64) |
 | `GATEWAY_ISSUER` | | Optional: only accept tokens from this gateway name |
 | `GATEWAY_SESSION_HOURS` | `4` | 1–4 |
-| `GATEWAY_RECHECK_SECONDS` | `60` | How often to ask the gateway whether access was revoked; `0` = never |
+| `GATEWAY_RECHECK_SECONDS` | `0` | How often to ask the gateway whether access was revoked; `0` = never |
 | `GATEWAY_EXCEPT` | `up` | Comma-separated paths that stay open (`Request::is()` patterns, e.g. `up,webhooks/*`) |
 | `GATEWAY_PROTECT_WEB` | `true` | `false` = protect only routes that use the `gateway` middleware |
 

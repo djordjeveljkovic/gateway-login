@@ -42,7 +42,7 @@ class GatewayCallbackController extends Controller
             'org' => $identity['org'],
             'until' => min(now()->getTimestamp() + config('gateway.session_hours') * 3600, $identity['access_until']),
             // Spent already; kept only to ask the gateway whether this login is still valid.
-            'token' => $token,
+            'token' => config('gateway.recheck_seconds', 0) > 0 ? $token : null,
             'checked' => now()->getTimestamp(),
         ]);
         event(new GatewayLogin($identity['sub'], $identity['name'], $identity['org'], (string) $request->ip()));

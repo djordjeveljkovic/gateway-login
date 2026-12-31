@@ -4,6 +4,7 @@ namespace GatewayLogin\Console;
 
 use Illuminate\Console\Command;
 use GatewayLogin\Gateway;
+use GatewayLogin\RevocationStore;
 
 /** `php artisan gateway:check`: is this app set up correctly for the gateway? */
 class CheckCommand extends Command
@@ -44,6 +45,10 @@ class CheckCommand extends Command
         in_array($cache, ['array', 'null'], true)
             ? $bad("CACHE_STORE=$cache cannot remember used login links; use file, database or redis")
             : $ok("cache store '$cache' remembers used login links");
+
+        RevocationStore::ready()
+            ? $ok('storage/app/gateway/revoked is accessible')
+            : $bad('Make storage/app/gateway/revoked readable and writable by the app');
 
         $session = (string) config('session.driver');
         $session === 'array'

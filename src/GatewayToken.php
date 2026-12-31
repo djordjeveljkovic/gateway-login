@@ -65,6 +65,9 @@ class GatewayToken
         if ($claims['access_until'] <= $now || strlen($claims['jti']) < 16) {
             throw new RuntimeException('token not usable');
         }
+        if (RevocationStore::isRevoked($claims['sub'])) {
+            throw new RuntimeException('device revoked');
+        }
         // Each token works once: a copied link (history, logs) is useless.
         if (! Cache::add('gateway:jti:'.hash('sha256', $claims['jti']), true, 600)) {
             throw new RuntimeException('token already used');

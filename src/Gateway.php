@@ -33,9 +33,12 @@ class Gateway
      */
     public static function stillActive(Session $session): bool
     {
-        $every = (int) config('gateway.recheck_seconds', 60);
+        $every = (int) config('gateway.recheck_seconds', 0);
         $g = $session->get('gateway');
         $now = now()->getTimestamp();
+        if (isset($g['sub']) && RevocationStore::isRevoked($g['sub'])) {
+            return false;
+        }
         if ($every <= 0 || ! is_array($g) || empty($g['token']) || ($g['checked'] ?? 0) + $every > $now) {
             return true;
         }
